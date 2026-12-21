@@ -205,7 +205,7 @@ async function chargerConfigPersonnes(){
       TACHES[id] = {};
       return;
     }
-    PERSONNES[id] = { nom: data.nom, type: data.type, pin: data.pin, email: data.email || null };
+    PERSONNES[id] = { nom: data.nom, type: data.type, pin: data.pin, motdepasse: (data.motdepasse != null ? String(data.motdepasse) : (data.pin != null ? String(data.pin) : null)), email: data.email || null };
     TACHES[id] = data.taches || {};
   });
 }
@@ -573,6 +573,12 @@ const ICONES = {
 <input type="file" id="input-photo-camera" accept="image/*" capture="environment" style="display:none;" onchange="gererFichierPhoto(event)">
 <input type="file" id="input-photo-import" accept="image/*" style="display:none;" onchange="gererFichierPhoto(event)">
 
+<button type="button" id="bouton-home" class="bouton-home" style="display:none;" onclick="allerAccueilApps()" aria-label="Accueil">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11.5 12 4l9 7.5"/><path d="M5 10v10h5v-6h4v6h5V10"/></svg>
+</button>
+<div id="fond-modale-apps" class="fond-modale" style="display:none;" onclick="if(event.target===this) fermerGestionApps()">
+  <div class="boite-modale boite-apps" id="boite-gestion-apps"></div>
+</div>
 <div id="fond-modale-notifications" class="fond-modale" style="display:none;">
   <div class="boite-modale" id="boite-notifications" data-mode-choisi="immediat">
   </div>
@@ -2146,6 +2152,58 @@ body :is(.deconnexion,.selecteur-jour .fleche,.bouton-aujourdhui,.bouton-succes,
 .pin-point{background:rgba(255,255,255,.3);box-shadow:inset 0 0 0 2px rgba(255,255,255,.85)}
 .pin-point.rempli{background:#fff}
 
+/* ============================================================
+   ESPACE APPS — icônes, bouton Home, mot de passe, désapprobation
+   ============================================================ */
+.ecran-taches{padding-top:52px}
+.bouton-home{
+  position:fixed; top:calc(12px + env(safe-area-inset-top,0px)); left:12px; z-index:950;
+  width:46px; height:46px; border-radius:50%; padding:0;
+  display:flex; align-items:center; justify-content:center; cursor:pointer; color:#fff;
+  border:1px solid rgba(255,255,255,.55);
+  background:linear-gradient(160deg,rgba(255,255,255,.3),rgba(255,255,255,0) 55%), linear-gradient(150deg,var(--glass-fort-a),var(--glass-fort-b));
+  box-shadow:inset 0 1.5px 0 rgba(255,255,255,.55), 0 6px 16px rgba(0,0,0,.28);
+  transition:transform .15s ease, opacity .2s ease;
+}
+.bouton-home svg{width:24px;height:24px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.5))}
+.bouton-home:active{transform:scale(.92)}
+.bouton-home.actif{opacity:.75}
+
+.ecran-apps{max-width:520px;margin:0 auto;padding-top:52px}
+.ecran-apps.anim-entree > *{animation:anim-monter .3s cubic-bezier(.22,1,.36,1) backwards}
+.grille-apps{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:26px 14px;margin:34px 0 28px;justify-items:center}
+.app-ico{display:flex;flex-direction:column;align-items:center;gap:9px;width:100%;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.app-ico__tuile{
+  width:92px;height:92px;border-radius:26px;display:flex;align-items:center;justify-content:center;
+  background:linear-gradient(160deg,rgba(255,255,255,.34),rgba(255,255,255,0) 52%), linear-gradient(150deg,var(--app-a,var(--glass-fort-a)),var(--app-b,var(--glass-fort-b)));
+  box-shadow:inset 0 1.5px 0 rgba(255,255,255,.6), inset 0 0 0 1px rgba(255,255,255,.22), 0 10px 22px rgba(0,0,0,.3);
+  transition:transform .15s ease;
+}
+.app-ico:active .app-ico__tuile{transform:scale(.9)}
+.app-ico__tuile svg{width:46px;height:46px;fill:none;stroke:#fff;stroke-width:1.8;filter:drop-shadow(0 1px 2px rgba(0,0,0,.45))}
+.app-ico__nom{font-size:.82rem;font-weight:600;color:#fff;text-align:center;text-shadow:0 1px 4px rgba(0,0,0,.7)}
+.ecran-app{position:fixed;inset:0;z-index:800;padding-top:calc(66px + env(safe-area-inset-top,0px));background:rgba(0,0,0,.35)}
+.ecran-app iframe{width:100%;height:100%;border:0;background:#fff}
+.boite-apps{text-align:left;max-height:80vh;overflow-y:auto}
+.ligne-app-gestion{margin-bottom:16px}
+.puces{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.puce{padding:7px 14px;border-radius:999px;border:1px solid rgba(128,140,165,.45);background:transparent;color:var(--texte-doux);font:600 .78rem 'Poppins',sans-serif;cursor:pointer;text-decoration:line-through}
+.puce.actif{background:var(--accent);border-color:transparent;color:#fff;text-decoration:none}
+
+.form-mdp{max-width:300px;margin:22px auto 0;display:flex;flex-direction:column;gap:14px}
+.champ-mdp-boite{position:relative}
+.champ-mdp-boite.secoue{animation:anim-secouer .45s ease}
+.champ-mdp{width:100%;padding:15px 48px 15px 16px;border-radius:16px;border:1px solid rgba(255,255,255,.6);background:rgba(255,255,255,.92);color:#1f2937;font:500 1rem 'Poppins',sans-serif}
+.champ-mdp:focus{outline:2px solid var(--accent);outline-offset:2px}
+.bouton-oeil{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:36px;height:36px;border:0;border-radius:50%;background:transparent;color:#6b7280;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.bouton-oeil svg{width:20px;height:20px}
+.btn-connexion{width:100%;padding:14px 0;border-radius:16px}
+
+.ligne-heure{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.ligne-heure .champ-heure{flex:1}
+.bouton-desapprouver{margin-left:6px;padding:7px 12px;border-radius:999px;border:1px solid rgba(217,80,79,.6);background:rgba(217,80,79,.12);color:#c0392b;font:700 .68rem 'Poppins',sans-serif;cursor:pointer}
+.etiquette-refus{font-size:.64rem;color:#c0392b;text-transform:uppercase;letter-spacing:.06em;font-weight:700}
+
 @media (prefers-reduced-motion: reduce){
   *, *::before, *::after{
     animation-duration:.01ms !important;
@@ -2368,7 +2426,7 @@ function arreterSurveillanceInactivite(){
 function verifierInactivite(){
   clearTimeout(minuteurInactivite);
   minuteurInactivite = null;
-  if(vueActuelle !== "taches" || !personneActive){
+  if(!estConnecte()){
     arreterSurveillanceInactivite();
     return;
   }
@@ -2396,7 +2454,7 @@ function verifierInactivite(){
 }
 
 function enregistrerActivite(){
-  if(vueActuelle !== "taches" || !personneActive || deconnexionInactiviteEnCours) return;
+  if(!estConnecte() || deconnexionInactiviteEnCours) return;
   derniereActiviteSession = Date.now();
   if(intervalleInactivite) verifierInactivite(); // la fenêtre d'avertissement est ouverte : on la ferme
 }
@@ -2588,30 +2646,40 @@ async function choisirTheme(themeId){
    Stocké dans etatCourant.profils[id].notifications
    ============================================================ */
 function obtenirNotifPref(personneId){
-  const profil = obtenirProfil(personneId);
-  return profil.notifications || { mode: "immediat", heure: "18:00" };
+  const n = obtenirProfil(personneId).notifications || {};
+  const brutes = Array.isArray(n.heures) && n.heures.length ? n.heures : [n.heure || "18:00"];
+  return { mode: n.mode || "immediat", heures: [...new Set(brutes)].sort() };
 }
 
-function construireContenuNotif(mode, heure){
+let NOTIF_HEURES = [];
+
+function construireContenuNotif(mode){
+  const lignes = NOTIF_HEURES.map((h, i) => `
+    <div class="ligne-heure">
+      <input type="time" class="champ-heure" value="${h}" onchange="NOTIF_HEURES[${i}]=this.value">
+      ${NOTIF_HEURES.length > 1 ? `<button type="button" class="bouton-fermer" onclick="retirerHeureNotif(${i})" aria-label="Retirer cette heure">${ICONES.fermer}</button>` : ''}
+    </div>`).join("");
   return `
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
       <h3 style="font-size:1.05rem;margin:0;">Notifications par courriel</h3>
       <button type="button" class="bouton-fermer" onclick="fermerParametresNotifications()" aria-label="Fermer">${ICONES.fermer}</button>
     </div>
     <div class="options-notif">
-      <button type="button" class="option-notif ${mode==='immediat'?'actif':''}" onclick="choisirModeNotif('immediat')">
-        À chaque tâche complétée
-      </button>
-      <button type="button" class="option-notif ${mode==='quotidien'?'actif':''}" onclick="choisirModeNotif('quotidien')">
-        Un résumé, une fois par jour
-      </button>
+      <button type="button" class="option-notif ${mode==='immediat'?'actif':''}" onclick="choisirModeNotif('immediat')">À chaque tâche complétée</button>
+      <button type="button" class="option-notif ${mode==='quotidien'?'actif':''}" onclick="choisirModeNotif('quotidien')">Des résumés, à heures fixes</button>
     </div>
-    <div id="champ-heure-notif" style="margin-top:14px; ${mode==='quotidien'?'':'display:none;'}">
-      <label style="font-size:0.85rem;color:var(--texte-doux);display:block;margin-bottom:6px;">Heure du résumé</label>
-      <input type="time" id="input-heure-notif" value="${heure}" class="champ-heure">
+    <div style="margin-top:14px; ${mode==='quotidien'?'':'display:none;'}">
+      <label style="font-size:0.85rem;color:var(--texte-doux);display:block;margin-bottom:6px;">Heures des résumés (un courriel par heure)</label>
+      ${lignes}
+      ${NOTIF_HEURES.length < 6 ? `<button type="button" class="option-notif" style="margin-top:8px;" onclick="ajouterHeureNotif()">+ Ajouter une heure</button>` : ''}
     </div>
     <button class="btn-confirmer" style="width:100%;margin-top:20px;" onclick="enregistrerParametresNotifications()">Enregistrer</button>
   `;
+}
+
+function rafraichirNotif(){
+  const b = document.getElementById("boite-notifications");
+  b.innerHTML = construireContenuNotif(b.dataset.modeChoisi);
 }
 
 function ouvrirParametresNotifications(){
@@ -2619,18 +2687,27 @@ function ouvrirParametresNotifications(){
   editionProfilOuverte = false;
   rendre();
   const pref = obtenirNotifPref(personneActive);
-  const boite = document.getElementById("boite-notifications");
-  boite.dataset.modeChoisi = pref.mode;
-  boite.innerHTML = construireContenuNotif(pref.mode, pref.heure);
+  NOTIF_HEURES = [...pref.heures];
+  document.getElementById("boite-notifications").dataset.modeChoisi = pref.mode;
+  rafraichirNotif();
   document.getElementById("fond-modale-notifications").style.display = "flex";
 }
 
 function choisirModeNotif(mode){
-  const boite = document.getElementById("boite-notifications");
-  const heureInput = document.getElementById("input-heure-notif");
-  const heureActuelle = (heureInput && heureInput.value) ? heureInput.value : (obtenirNotifPref(personneActive).heure || "18:00");
-  boite.dataset.modeChoisi = mode;
-  boite.innerHTML = construireContenuNotif(mode, heureActuelle);
+  document.getElementById("boite-notifications").dataset.modeChoisi = mode;
+  rafraichirNotif();
+}
+
+function ajouterHeureNotif(){
+  if(NOTIF_HEURES.length >= 6) return;
+  const dernier = parseInt(NOTIF_HEURES[NOTIF_HEURES.length - 1] || "9", 10);
+  NOTIF_HEURES.push(String(Math.min(23, dernier + 3)).padStart(2, "0") + ":00");
+  rafraichirNotif();
+}
+
+function retirerHeureNotif(i){
+  NOTIF_HEURES.splice(i, 1);
+  rafraichirNotif();
 }
 
 function fermerParametresNotifications(){
@@ -2640,13 +2717,13 @@ function fermerParametresNotifications(){
 async function enregistrerParametresNotifications(){
   const boite = document.getElementById("boite-notifications");
   const modeChoisi = boite.dataset.modeChoisi || obtenirNotifPref(personneActive).mode;
-  const heureInput = document.getElementById("input-heure-notif");
-  const heureChoisie = (heureInput && heureInput.value) ? heureInput.value : "18:00";
+  const heures = [...new Set(NOTIF_HEURES.filter(h => /^\d{2}:\d{2}$/.test(h)))].sort();
+  if(!heures.length) heures.push("18:00");
 
   const nouvelEtat = { ...etatCourant, profils: { ...etatCourant.profils } };
   nouvelEtat.profils[personneActive] = {
     ...obtenirProfil(personneActive),
-    notifications: { mode: modeChoisi, heure: heureChoisie }
+    notifications: { mode: modeChoisi, heures, heure: heures[0] }
   };
   etatCourant = nouvelEtat;
   fermerParametresNotifications();
@@ -2916,13 +2993,16 @@ function verifierDigestQuotidien(){
     const pref = obtenirNotifPref(id);
     if(pref.mode !== "quotidien") return;
 
-    const cleDigest = `${dateCle}_${id}`;
+    /* on ne traite que la dernière heure déjà passée : pas de rafale si l'app s'ouvre tard */
+    const passees = pref.heures.filter(h => h <= heureCourante);
+    if(!passees.length) return;
+    const heure = passees[passees.length - 1];
+    const cleDigest = `${dateCle}_${id}_${heure}`;
     if(digestEnCours.has(cleDigest)) return;
     if(etatCourant.digestEnvoye && etatCourant.digestEnvoye[cleDigest]) return;
-    if(heureCourante < pref.heure) return;
 
     const liste = construireListeDigest(dateCle);
-    if(!liste) return; // rien à valider aujourd'hui : pas de courriel
+    if(!liste) return; // rien à valider : pas de courriel
 
     digestEnCours.add(cleDigest);
     try{
@@ -2932,7 +3012,7 @@ function verifierDigestQuotidien(){
         fileCourriels.push({
           email,
           templateId: EMAILJS_TEMPLATE_DIGEST_ID,
-          params: { to_email: email, parent_name: p.nom, date: `${jourNom} ${reste}`, tasks_list: liste },
+          params: { to_email: email, parent_name: p.nom, date: `${jourNom} ${reste}`, heure, tasks_list: liste },
           surEchec: () => libererDigest(cleDigest)
         });
         traiterFileCourriels();
@@ -3243,12 +3323,17 @@ function rendre(){
     CAR.m = null; CAR.cartes = null; // nouvelles cartes : on remesure
     carAppliquer();
   } else if(vueActuelle === "pin"){
-    app.innerHTML = vuePin();
+    app.innerHTML = vuePin(); focusMdp();
   } else if(vueActuelle === "taches"){
     app.innerHTML = vueTaches();
+  } else if(vueActuelle === "apps"){
+    app.innerHTML = vueApps();
+  } else if(vueActuelle === "app"){
+    if(!app.querySelector('.ecran-app[data-app="' + appCourante.id + '"]')) app.innerHTML = vueApp();
   }
   appliquerEntree(app);
   if(vueActuelle === "taches") programmerVerifSucces();
+  majBoutonHome();
 }
 
 function vueLogin(){
@@ -3277,23 +3362,18 @@ function vueLogin(){
 }
 
 function vuePin(){
-  const points = [0,1,2,3].map(i=>
-    `<div class="pin-point ${i<pinSaisi.length?'rempli':''}"></div>`
-  ).join("");
-
-  const touches = ["1","2","3","4","5","6","7","8","9","","0","⌫"].map(t=>{
-    if(t==="") return `<div></div>`;
-    if(t==="⌫") return `<div class="touche effacer" onclick="effacerChiffre()">⌫</div>`;
-    return `<div class="touche" onclick="saisirChiffre('${t}')">${t}</div>`;
-  }).join("");
-
   return `
     <div class="ecran-pin">
       <div class="retour" onclick="retourLogin()">← retour</div>
       <h2>Bonjour ${PERSONNES[personneActive].nom}</h2>
-      <div class="sous-titre" style="font-size:0.8rem;color:var(--encre-douce);">Entre ton code à 4 chiffres</div>
-      <div class="pin-points">${points}</div>
-      <div class="pavé-numerique">${touches}</div>
+      <div class="sous-titre" style="font-size:0.8rem;">Entre ton mot de passe</div>
+      <form class="form-mdp" onsubmit="return validerMotDePasse(event)" autocomplete="off">
+        <div class="champ-mdp-boite">
+          <input id="champ-mdp" class="champ-mdp" type="password" autocomplete="current-password" autocapitalize="off" spellcheck="false" placeholder="Mot de passe" aria-label="Mot de passe">
+          <button type="button" class="bouton-oeil" onclick="basculerVisibiliteMdp()" aria-label="Afficher ou masquer le mot de passe">${svgSucces("oeil")}</button>
+        </div>
+        <button type="submit" class="btn-confirmer btn-connexion">Se connecter</button>
+      </form>
       <div class="erreur-pin" id="erreur-pin"></div>
     </div>
   `;
@@ -3327,7 +3407,7 @@ function vueTaches(){
           <div class="tache" ${fait ? '' : `onclick="toggleTache('${personneActive}', ${index})"`}>
             <div class="${classeCase}">${contenuCase}</div>
             <div class="texte-tache ${fait?'fait':''}">${texte}</div>
-            ${fait && !valide ? '<div class="etiquette-attente">à valider</div>' : ''}
+            ${fait && !valide ? '<div class="etiquette-attente">à valider</div>' : ''}${!fait && info && info.refuse ? '<div class="etiquette-refus">à refaire</div>' : ''}
           </div>
         `;
       }).join("");
@@ -3355,7 +3435,7 @@ function vueTaches(){
           <div class="tache" style="cursor:default;">
             <div class="${classeCase}">${contenuCase}</div>
             <div class="texte-tache ${fait?'fait':''}">${texte}</div>
-            ${fait && !valide ? `<button class="bouton-valider" onclick="validerTache('${cle}')">Valider</button>` : ''}
+            ${fait && !valide ? `<button class="bouton-valider" onclick="validerTache('${cle}')">Valider</button>` : ''}${fait ? `<button class="bouton-desapprouver" onclick="desapprouverTache('${cle}')">Désapprouver</button>` : ''}${!fait && info && info.refuse ? '<div class="etiquette-refus">refusée</div>' : ''}
           </div>
         `;
       }).join("");
@@ -3698,6 +3778,172 @@ document.addEventListener('scroll', enregistrerActivite, { passive:true, capture
 document.addEventListener('visibilitychange', ()=>{
   if(!document.hidden) verifierInactivite();
 });
+
+/* ============================================================
+   ESPACE APPS — écran d'icônes (style iOS) après la connexion
+   « Tâches » est intégrée à ce fichier. Les autres apps sont des pages HTML
+   distinctes ou des URLs, affichées plein écran sous le bouton Home.
+   ============================================================ */
+const APPS = [
+  { id:"taches", nom:"Tâches", interne:true, icone:"taches" }
+  /* Exemples (décommente et adapte) :
+  , { id:"exemple", nom:"Mon app",  url:"apps/exemple.html",   icone:"grille", couleur:"#8B5CF6" }
+  , { id:"site",    nom:"Un site",  url:"https://exemple.com", icone:"globe",  mode:"onglet" }   // mode:"onglet" = nouvel onglet (sites qui refusent l'affichage intégré)
+  */
+];
+/* icone : une clé ci-dessous ou de ICONES_SUCCES (etoile, trophee, palette, camera, calendrier, soleil, lune, eclair…) ; couleur : optionnelle (sinon thème du profil) */
+const ICONES_APPS = {
+  taches: '<rect x="3" y="3" width="18" height="18" rx="4"/><path d="m8 12 3 3 5-6"/>',
+  globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18a14 14 0 0 1 0-18"/>',
+  grille: '<rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><rect x="14" y="14" width="6" height="6" rx="1.5"/>'
+};
+let appCourante = null;
+
+const estConnecte = () => !!personneActive && (vueActuelle === "apps" || vueActuelle === "taches");
+
+function appAutorisee(a, personneId){
+  if(a.interne || PERSONNES[personneId].type === "parent") return true;
+  const m = (etatCourant.appsDesactivees || {})[a.id];
+  return !(m && m[personneId]);
+}
+
+function iconeApp(a){
+  const d = ICONES_APPS[a.icone] || ICONES_SUCCES[a.icone] || ICONES_APPS.globe;
+  return `<svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+}
+
+function vueApps(){
+  const p = PERSONNES[personneActive];
+  const tuiles = APPS.filter(a => appAutorisee(a, personneActive)).map(a => {
+    let style = "";
+    if(a.couleur){ const [r, g, b] = hexVersRgbTheme(a.couleur); style = `style="--app-a:rgba(${r},${g},${b},.94);--app-b:rgba(${r},${g},${b},.64)"`; }
+    return `<div class="app-ico" onclick="ouvrirApp('${a.id}')"><div class="app-ico__tuile" ${style}>${iconeApp(a)}</div><div class="app-ico__nom">${a.nom}</div></div>`;
+  }).join("");
+  return `
+    <div class="ecran-apps">
+      <div class="barre-haut">
+        <div class="entete-personne">${rendreAvatar(personneActive, "avatar-grand")}<div class="bienvenue">Bonjour, ${p.nom}</div></div>
+        <div class="deconnexion" onclick="retourLogin()">Se déconnecter</div>
+      </div>
+      <div class="grille-apps">${tuiles}</div>
+      ${p.type === "parent" ? `<button class="bouton-aujourdhui" onclick="ouvrirGestionApps()">Gérer les apps</button>` : ''}
+    </div>`;
+}
+
+function vueApp(){
+  return `<div class="ecran-app" data-app="${appCourante.id}"><iframe src="${appCourante.url}" title="${appCourante.nom}" allow="fullscreen" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-downloads"></iframe></div>`;
+}
+
+function ouvrirApp(id){
+  const a = APPS.find(x => x.id === id);
+  if(!a || !personneActive || !appAutorisee(a, personneActive)) return;
+  if(a.interne){
+    allerVue(()=>{ dateAffichee = new Date(); vueActuelle = "taches"; rendre(); demarrerSurveillanceInactivite(); });
+  } else if(a.mode === "onglet"){
+    window.open(a.url, "_blank", "noopener");
+  } else {
+    allerVue(()=>{ appCourante = a; vueActuelle = "app"; rendre(); });
+  }
+}
+
+function allerAccueilApps(){
+  if(!personneActive || vueActuelle === "apps") return;
+  editionProfilOuverte = false;
+  fermerSucces();
+  document.getElementById("fond-modale-notifications").style.display = "none";
+  allerVue(()=>{ appCourante = null; vueActuelle = "apps"; rendre(); demarrerSurveillanceInactivite(); });
+}
+
+function majBoutonHome(){
+  const b = document.getElementById("bouton-home");
+  if(!b) return;
+  b.style.display = (personneActive && ["apps", "taches", "app"].includes(vueActuelle)) ? "flex" : "none";
+  b.classList.toggle("actif", vueActuelle === "apps");
+}
+
+/* ---- Gestion des apps (parents) : activer / désactiver par enfant ---- */
+function construireGestionApps(){
+  const externes = APPS.filter(a => !a.interne);
+  const enfants = Object.entries(PERSONNES).filter(([, pp]) => pp.type === "enfant");
+  const corps = externes.length ? externes.map(a => `
+    <div class="ligne-app-gestion"><strong>${a.nom}</strong>
+      <div class="puces">${enfants.map(([pid, pp]) => {
+        const actif = appAutorisee(a, pid);
+        return `<button type="button" class="puce ${actif ? 'actif' : ''}" onclick="basculerAppEnfant('${a.id}','${pid}')">${pp.nom}</button>`;
+      }).join("")}</div>
+    </div>`).join("")
+    : `<p>Aucune app configurée. Ajoute-en dans la constante <strong>APPS</strong> de index.html.</p>`;
+  return `
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+      <h3 style="font-size:1.05rem;margin:0;">Apps des enfants</h3>
+      <button type="button" class="bouton-fermer" onclick="fermerGestionApps()" aria-label="Fermer">${ICONES.fermer}</button>
+    </div>
+    <p style="margin-bottom:14px;font-size:.8rem;color:var(--texte-doux);">Touche un nom pour activer ou désactiver l'app pour cet enfant.</p>
+    ${corps}`;
+}
+
+function ouvrirGestionApps(){
+  document.getElementById("boite-gestion-apps").innerHTML = construireGestionApps();
+  document.getElementById("fond-modale-apps").style.display = "flex";
+}
+function fermerGestionApps(){ document.getElementById("fond-modale-apps").style.display = "none"; }
+
+async function basculerAppEnfant(appId, pid){
+  const ap = { ...(etatCourant.appsDesactivees || {}) };
+  const m = { ...(ap[appId] || {}) };
+  if(m[pid]) delete m[pid]; else m[pid] = true;
+  if(Object.keys(m).length) ap[appId] = m; else delete ap[appId];
+  etatCourant = { ...etatCourant, appsDesactivees: ap };
+  document.getElementById("boite-gestion-apps").innerHTML = construireGestionApps();
+  try{ await DOC_REF.set(etatCourant); }catch(e){ console.error("Erreur de sauvegarde des apps:", e); }
+}
+
+/* ---- Mot de passe ---- */
+function focusMdp(){ setTimeout(()=>{ const c = document.getElementById("champ-mdp"); if(c) c.focus(); }, 60); }
+function basculerVisibiliteMdp(){
+  const c = document.getElementById("champ-mdp");
+  if(c){ c.type = c.type === "password" ? "text" : "password"; c.focus(); }
+}
+function validerMotDePasse(e){
+  if(e) e.preventDefault();
+  const champ = document.getElementById("champ-mdp");
+  const err = document.getElementById("erreur-pin");
+  const p = PERSONNES[personneActive];
+  if(!champ || !p) return false;
+  if(p.horsConfig || p.motdepasse == null){
+    err.textContent = "Fichier de configuration introuvable (config/" + personneActive + ".json).";
+    return false;
+  }
+  if(champ.value === p.motdepasse){
+    allerVue(()=>{
+      vueActuelle = "apps";
+      appliquerTheme(obtenirProfil(personneActive).theme || "bleu");
+      rendre();
+      demarrerSurveillanceInactivite();
+    });
+  } else {
+    err.textContent = "Mot de passe incorrect, réessaie.";
+    champ.value = "";
+    const boite = document.querySelector('.champ-mdp-boite');
+    if(boite){ boite.classList.remove('secoue'); void boite.offsetWidth; boite.classList.add('secoue'); }
+    champ.focus();
+  }
+  return false;
+}
+
+/* ---- Désapprouver (parents) : la tâche repasse « à refaire » chez l'enfant ---- */
+async function desapprouverTache(cle){
+  if(!etatCourant.completions[cle]) return;
+  const nouvelEtat = { ...etatCourant, completions: { ...etatCourant.completions } };
+  nouvelEtat.completions[cle] = { fait:false, valide:false, refuse:true, refusePar: personneActive, refuseLe: new Date().toISOString() };
+  etatCourant = nouvelEtat;
+  rendre();
+  try{
+    await DOC_REF.set(nouvelEtat);
+  }catch(e){
+    console.error("Erreur d'écriture Firestore:", e);
+  }
+}
 
 async function demarrer(){
   appliquerTheme("bleu");
