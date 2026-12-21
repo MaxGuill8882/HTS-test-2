@@ -3819,18 +3819,24 @@ document.addEventListener('visibilitychange', ()=>{
    distinctes ou des URLs, affichées plein écran sous le bouton Home.
    ============================================================ */
 const APPS = [
-  { id:"taches",  nom:"Tâches",  interne:true,                    icone:"taches" },
-  { id:"exemple", nom:"Mon app", url:"apps/exemple.html",         icone:"grille",    couleur:"#8B5CF6" },
-  { id:"site",    nom:"Un site", url:"https://exemple.com",       icone:"globe",     mode:"onglet" },
-  { id:"flat",    nom:"Flat",    url:"https://flat.io",           icone:"musique",   mode:"onglet" },
-  { id:"studyo",  nom:"Studyo",  url:"https://studyo.app",        icone:"livre",     mode:"onglet" },
-  { id:"google",  nom:"Google",  url:"https://google.com/?igu=1", icone:"recherche" }
+  { id:"taches",  nom:"Tâches",  interne:true, icone:"taches" },
+  { id:"flat",    nom:"Flat",    url:"https://reine-marie.flat.io/class", icone:"musique",   mode:"onglet" },
+  { id:"studyo",  nom:"Studyo",  url:"https://studyo.app",        icone:"agenda",     mode:"onglet" },
+  { id:"google",  nom:"Google",  url:"https://google.com/?igu=1", icone:"recherche" },
+  { id:"portail",  nom:"Pluriportail",  url:"https://portail.reine-marie.qc.ca/",        icone:"livre",     mode:"onglet" },
+  { id:"T-ecran",  nom:"Temps d'écran",  url:"apps/T-ecran.html",        icone:"sablier",     mode:"onglet" },
+  { id:"minuteur",  nom:"Timer",  url:"https://aflipclock.com/fr/",        icone:"sablier"}
 ];
 /* icone : une clé ci-dessous ou de ICONES_SUCCES (etoile, trophee, palette, camera, calendrier, soleil, lune, eclair…) ; couleur : optionnelle (sinon thème du profil) */
 const ICONES_APPS = {
   taches: '<rect x="3" y="3" width="18" height="18" rx="4"/><path d="m8 12 3 3 5-6"/>',
   globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18a14 14 0 0 1 0-18"/>',
-  grille: '<rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><rect x="14" y="14" width="6" height="6" rx="1.5"/>'
+  grille: '<rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><rect x="14" y="14" width="6" height="6" rx="1.5"/>',
+  musique: '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
+  agenda: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/>',
+  recherche: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+  livre: '<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>',
+  sablier: '<path d="M5 22h14"/><path d="M5 2h14"/><path d="M17 22v-4.172a2 2 0 0 0-.586-1.414L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22"/><path d="M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2"/>'
 };
 let appCourante = null;
 
