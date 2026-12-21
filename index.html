@@ -2215,6 +2215,10 @@ body :is(.deconnexion,.selecteur-jour .fleche,.bouton-aujourdhui,.bouton-succes,
     transition-duration:.01ms !important;
   }
 }
+
+/* Masquer les barres tout en conservant le défilement. */
+html, body, * { scrollbar-width: none !important; -ms-overflow-style: none !important; }
+::-webkit-scrollbar { display: none !important; width: 0 !important; height: 0 !important; }
 </style>
 
 <script>
