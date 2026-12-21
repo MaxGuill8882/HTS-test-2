@@ -2185,8 +2185,8 @@ body :is(.deconnexion,.selecteur-jour .fleche,.bouton-aujourdhui,.bouton-succes,
 .app-ico:active .app-ico__tuile{transform:scale(.9)}
 .app-ico__tuile svg{width:46px;height:46px;fill:none;stroke:#fff;stroke-width:1.8;filter:drop-shadow(0 1px 2px rgba(0,0,0,.45))}
 .app-ico__nom{font-size:.82rem;font-weight:600;color:#fff;text-align:center;text-shadow:0 1px 4px rgba(0,0,0,.7)}
-.ecran-app{position:fixed;inset:0;z-index:800;padding-top:calc(66px + env(safe-area-inset-top,0px));background:rgba(0,0,0,.35)}
-.ecran-app iframe{width:100%;height:100%;border:0;background:#fff}
+.ecran-app{position:fixed;inset:0;z-index:800;display:flex;flex-direction:column;min-width:0;min-height:0;padding-top:calc(66px + env(safe-area-inset-top,0px));background:rgba(0,0,0,.35);overflow:hidden}
+.ecran-app iframe{display:block;flex:1 1 0;min-width:0;min-height:0;width:100%;height:0;border:0;background:#fff}
 .boite-apps{text-align:left;max-height:80vh;overflow-y:auto}
 .ligne-app-gestion{margin-bottom:16px}
 .puces{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
