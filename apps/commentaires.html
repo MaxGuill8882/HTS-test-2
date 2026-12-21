@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Commentaires — Le Carnet de la Maison</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+<!-- Firebase (même version que index.html) -->
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+
+<style>
+:root{
+  --fond:#E9EDF3;
+  --texte:#2B3444;
+  --texte-doux:#8A93A6;
+  --accent:#3B82F6;
+  --danger:#F0645A;
+  --radius:20px;
+  --verre:rgba(255,255,255,0.52);
+  --verre-panneau:rgba(255,255,255,0.78);
+  --ligne:rgba(255,255,255,0.82);
+  --glass-a:rgba(59,130,246,0.46);
+  --glass-b:rgba(59,130,246,0.16);
+  --glass-fort-a:rgba(59,130,246,0.94);
+  --glass-fort-b:rgba(59,130,246,0.64);
+  --glass-bord:rgba(255,255,255,0.72);
+  --glass-reflet:rgba(255,255,255,0.95);
+  --glass-ombre:rgba(59,130,246,0.42);
+  --filtre:rgba(8,10,18,0.28);
+}
+
+/* Thème sombre optionnel */
+body.sombre{
+  --texte:#E9EDF3;
+  --texte-doux:#9AA3B5;
+  --verre:rgba(30,34,44,0.76);
+  --verre-panneau:rgba(30,34,44,0.84);
+  --ligne:rgba(51,59,82,0.88);
+  --glass-bord:rgba(255,255,255,0.24);
+  --glass-reflet:rgba(255,255,255,0.38);
+  --filtre:rgba(8,10,18,0.62);
+}
+
+*{ box-sizing:border-box; }
+html, body{ margin:0; padding:0; }
+body{
+  font-family:'Poppins', sans-serif;
+  color:var(--texte);
+  min-height:100vh;
+  background:
+    url('https://images.unsplash.com/photo-1500375592092-40eb2168fd21?auto=format&fit=crop&w=1800&q=80') center/cover no-repeat fixed;
+}
+body::before{
+  content:"";
+  position:fixed; inset:0; z-index:0;
+  pointer-events:none;
+  background:var(--filtre);
+  transition:background .4s ease;
+}
+
+#app{
+  position:relative; z-index:1;
+  max-width:600px;
+  margin:0 auto;
+  padding:24px 16px 60px;
+}
+
+/* Barre du haut */
+.barre-haut{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:12px;
+  padding:14px 18px;
+  border-radius:24px;
+  background:var(--verre);
+  border:1px solid var(--glass-bord);
+  box-shadow:inset 0 1.5px 0 var(--glass-reflet), 0 12px 24px rgba(0,0,0,0.16);
+  margin-bottom:20px;
+}
+.barre-haut h1{
+  margin:0;
+  font-size:1.2rem;
+  font-weight:700;
+  color:#fff;
+  text-shadow:0 1px 4px rgba(0,0,0,0.45);
+}
+.barre-haut .sous{
+  font-size:0.75rem;
+  color:rgba(255,255,255,0.92);
+  text-shadow:0 1px 3px rgba(0,0,0,0.45);
+}
+
+/* Boutons style liquid glass */
+.btn-verre{
+  position:relative;
+  border:1px solid var(--glass-bord);
+  border-radius:999px;
+  padding:9px 16px;
+  font-family:'Poppins', sans-serif;
+  font-size:0.8rem;
+  font-weight:700;
+  color:#fff;
+  cursor:pointer;
+  background:linear-gradient(160deg, rgba(255,255,255,0.28), rgba(255,255,255,0) 55%),
+             linear-gradient(150deg, var(--glass-fort-a), var(--glass-fort-b));
+  box-shadow:
+    inset 0 1.5px 0 rgba(255,255,255,0.55),
+    0 8px 18px -6px var(--glass-ombre),
+    0 2px 6px rgba(0,0,0,0.18);
+  text-shadow:0 1px 2px rgba(0,0,0,0.35);
+  transition:transform .15s ease, opacity .15s ease;
+}
+.btn-verre:active{ transform:scale(0.94); }
+.btn-verre:disabled{ opacity:0.5; cursor:default; }
+.btn-icone{
+  width:40px; height:40px; padding:0;
+  display:flex; align-items:center; justify-content:center;
+  font-size:1.05rem;
+}
+
+/* Carte du formulaire */
+.carte{
+  background:var(--verre-panneau);
+  border:1px solid var(--glass-bord);
+  border-radius:26px;
+  padding:18px;
+  box-shadow:inset 0 1.5px 0 var(--glass-reflet), 0 16px 30px rgba(0,0,0,0.16);
+  margin-bottom:22px;
+}
+
+.champ-groupe{
+  margin-bottom:12px;
+}
+.champ-label{
+  display:block;
+  font-size:0.78rem;
+  font-weight:600;
+  color:var(--texte-doux);
+  margin-bottom:6px;
+}
+.champ-texte, .zone-texte{
+  width:100%;
+  border-radius:16px;
+  border:1px solid rgba(128,140,165,0.3);
+  background:var(--ligne);
+  color:var(--texte);
+  font-family:'Poppins', sans-serif;
+  font-size:0.92rem;
+  padding:12px 14px;
+  outline:none;
+  transition:border-color .2s ease, box-shadow .2s ease;
+}
+.champ-texte:focus, .zone-texte:focus{
+  border-color:var(--accent);
+  box-shadow:0 0 0 3px rgba(59,130,246,0.2);
+}
+.zone-texte{
+  resize:vertical;
+  min-height:84px;
+  line-height:1.45;
+}
+
+.pied-form{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:10px;
+}
+.compteur{
+  font-size:0.72rem;
+  color:var(--texte-doux);
+}
+
+/* Liste des commentaires */
+.section-titre{
+  font-size:0.95rem;
+  font-weight:700;
+  color:#fff;
+  text-shadow:0 1px 4px rgba(0,0,0,0.65);
+  margin:0 0 12px 4px;
+  display:flex;
+  align-items:center;
+  gap:8px;
+}
+.badge-nombre{
+  background:rgba(255,255,255,0.9);
+  color:#1f2937;
+  font-size:0.72rem;
+  font-weight:700;
+  padding:2px 9px;
+  border-radius:999px;
+  text-shadow:none;
+}
+
+.liste-commentaires{
+  display:flex;
+  flex-direction:column;
+  gap:12px;
+}
+.commentaire{
+  display:flex;
+  gap:12px;
+  padding:14px 16px;
+  border-radius:20px;
+  background:var(--ligne);
+  border:1px solid var(--glass-bord);
+  box-shadow:inset 0 1.5px 0 rgba(255,255,255,0.45), 0 10px 20px rgba(0,0,0,0.12);
+  animation:monter .28s cubic-bezier(.22,1,.36,1) backwards;
+}
+@keyframes monter{
+  from{ opacity:0; transform:translateY(14px) scale(0.98); }
+  to{ opacity:1; transform:none; }
+}
+
+.avatar{
+  flex-shrink:0;
+  width:42px; height:42px;
+  border-radius:50%;
+  display:flex; align-items:center; justify-content:center;
+  font-weight:700;
+  font-size:1rem;
+  color:#fff;
+  background:linear-gradient(150deg, var(--glass-fort-a), var(--glass-fort-b));
+  box-shadow:0 4px 10px rgba(0,0,0,0.18);
+}
+.corps{
+  flex:1;
+  min-width:0;
+}
+.entete-com{
+  display:flex;
+  justify-content:space-between;
+  align-items:baseline;
+  gap:8px;
+  margin-bottom:4px;
+}
+.auteur{
+  font-weight:700;
+  font-size:0.9rem;
+  color:var(--texte);
+}
+.date{
+  font-size:0.7rem;
+  color:var(--texte-doux);
+  white-space:nowrap;
+}
+.texte{
+  font-size:0.9rem;
+  line-height:1.45;
+  color:var(--texte);
+  white-space:pre-wrap;
+  word-break:break-word;
+  margin:0;
+}
+.actions-com{
+  margin-top:8px;
+  display:flex;
+  justify-content:flex-end;
+}
+.btn-supprimer{
+  background:transparent;
+  border:none;
+  color:var(--danger);
+  font-family:'Poppins', sans-serif;
+  font-size:0.72rem;
+  font-weight:600;
+  cursor:pointer;
+  padding:4px 8px;
+  border-radius:8px;
+}
+.btn-supprimer:hover{
+  background:rgba(240,100,90,0.12);
+}
+
+.vide{
+  text-align:center;
+  padding:36px 20px;
+  border-radius:22px;
+  background:rgba(0,0,0,0.32);
+  color:#fff;
+  font-weight:500;
+  font-size:0.9rem;
+  text-shadow:0 1px 3px rgba(0,0,0,0.6);
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <header class="barre-haut">
+    <div>
+      <h1>Mur de commentaires</h1>
+      <div class="sous">Le Carnet de la Maison — en direct</div>
+    </div>
+    <button type="button" class="btn-verre btn-icone" id="btn-theme" title="Changer de thème">🌙</button>
+  </header>
+
+  <section class="carte">
+    <form id="form-commentaire">
+      <div class="champ-groupe">
+        <label class="champ-label" for="champ-auteur">Ton prénom</label>
+        <input type="text" id="champ-auteur" class="champ-texte" maxlength="30" placeholder="Ex. Maxime" required>
+      </div>
+      <div class="champ-groupe">
+        <label class="champ-label" for="champ-message">Ton commentaire</label>
+        <textarea id="champ-message" class="zone-texte" maxlength="500" placeholder="Écris un message pour tout le monde…" required></textarea>
+      </div>
+      <div class="pied-form">
+        <span class="compteur" id="compteur-car">0 / 500</span>
+        <button type="submit" class="btn-verre" id="btn-envoyer">Publier</button>
+      </div>
+    </form>
+  </section>
+
+  <h2 class="section-titre">
+    Commentaires <span class="badge-nombre" id="nb-commentaires">0</span>
+  </h2>
+  <div id="liste-commentaires" class="liste-commentaires">
+    <div class="vide">Chargement des commentaires…</div>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+   CONFIGURATION FIREBASE (identique à index.html)
+   ============================================================ */
+const firebaseConfig = {
+  apiKey: "AIzaSyAZLQZeNTnY1CXekyrePwnzBb-Yo1v6ePc",
+  authDomain: "taches-maison-d5a9c.firebaseapp.com",
+  projectId: "taches-maison-d5a9c",
+  storageBucket: "taches-maison-d5a9c.firebasestorage.app",
+  messagingSenderId: "246007386631",
+  appId: "1:246007386631:web:0f0b8b0c55d395e71a10a2"
+};
+
+firebase.initializeApp(firebaseConfig);
+const db = firebase.firestore();
+const COMMENTAIRES_REF = db.collection("carnet_maison_commentaires");
+
+/* Sauvegarde locale du prénom et du thème pour ce navigateur */
+const CLE_AUTEUR = "carnet_commentaires_auteur";
+const CLE_THEME  = "carnet_commentaires_theme";
+
+const champAuteur  = document.getElementById("champ-auteur");
+const champMessage = document.getElementById("champ-message");
+const compteurCar  = document.getElementById("compteur-car");
+const btnEnvoyer   = document.getElementById("btn-envoyer");
+const listeEl      = document.getElementById("liste-commentaires");
+const nbEl         = document.getElementById("nb-commentaires");
+const btnTheme     = document.getElementById("btn-theme");
+
+champAuteur.value = localStorage.getItem(CLE_AUTEUR) || "";
+
+/* Thème clair / sombre */
+function appliquerTheme(sombre){
+  document.body.classList.toggle("sombre", sombre);
+  btnTheme.textContent = sombre ? "☀️" : "🌙";
+  localStorage.setItem(CLE_THEME, sombre ? "sombre" : "clair");
+}
+appliquerTheme(localStorage.getItem(CLE_THEME) === "sombre");
+btnTheme.addEventListener("click", () => {
+  appliquerTheme(!document.body.classList.contains("sombre"));
+});
+
+/* Compteur de caractères */
+champMessage.addEventListener("input", () => {
+  compteurCar.textContent = `${champMessage.value.length} / 500`;
+});
+
+/* Sécurité : empêche l'injection de HTML dans les commentaires */
+function echapperHtml(texte){
+  return String(texte)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function formaterDate(timestamp){
+  if(!timestamp) return "à l'instant";
+  const d = typeof timestamp.toDate === "function" ? timestamp.toDate() : new Date(timestamp);
+  return d.toLocaleString("fr-FR", {
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit"
+  });
+}
+
+/* Couleur d'avatar stable selon le prénom */
+const COULEURS_AVATAR = ["#3B82F6", "#4C9A6A", "#E0708C", "#E0A030", "#8B5CF6", "#0D9488", "#F97316", "#DC2626"];
+function couleurPourNom(nom){
+  let h = 0;
+  for(let i = 0; i < nom.length; i++) h = nom.charCodeAt(i) + ((h << 5) - h);
+  return COULEURS_AVATAR[Math.abs(h) % COULEURS_AVATAR.length];
+}
+
+/* Envoi d'un nouveau commentaire */
+document.getElementById("form-commentaire").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const auteur  = champAuteur.value.trim();
+  const message = champMessage.value.trim();
+  if(!auteur || !message) return;
+
+  localStorage.setItem(CLE_AUTEUR, auteur);
+  btnEnvoyer.disabled = true;
+  btnEnvoyer.textContent = "Envoi…";
+
+  try{
+    await COMMENTAIRES_REF.add({
+      auteur,
+      message,
+      creeLe: firebase.firestore.FieldValue.serverTimestamp()
+    });
+    champMessage.value = "";
+    compteurCar.textContent = "0 / 500";
+  }catch(err){
+    console.error("Erreur lors de l'envoi :", err);
+    alert("Impossible d'envoyer le commentaire. Vérifie ta connexion internet.");
+  }finally{
+    btnEnvoyer.disabled = false;
+    btnEnvoyer.textContent = "Publier";
+  }
+});
+
+/* Suppression d'un commentaire */
+async function supprimerCommentaire(id){
+  if(!confirm("Supprimer ce commentaire ?")) return;
+  try{
+    await COMMENTAIRES_REF.doc(id).delete();
+  }catch(err){
+    console.error("Erreur lors de la suppression :", err);
+    alert("Impossible de supprimer le commentaire.");
+  }
+}
+
+/* Écoute en temps réel : tout le monde voit les nouveaux commentaires sans recharger */
+COMMENTAIRES_REF.orderBy("creeLe", "desc").onSnapshot((snap) => {
+  nbEl.textContent = snap.size;
+  if(snap.empty){
+    listeEl.innerHTML = `<div class="vide">Aucun commentaire pour le moment. Sois le premier à écrire !</div>`;
+    return;
+  }
+
+  listeEl.innerHTML = snap.docs.map((doc) => {
+    const data = doc.data();
+    const auteur = data.auteur || "Anonyme";
+    const initiale = auteur.charAt(0).toUpperCase();
+    const couleur = couleurPourNom(auteur);
+    return `
+      <article class="commentaire">
+        <div class="avatar" style="background:${couleur};">${echapperHtml(initiale)}</div>
+        <div class="corps">
+          <div class="entete-com">
+            <span class="auteur">${echapperHtml(auteur)}</span>
+            <span class="date">${formaterDate(data.creeLe)}</span>
+          </div>
+          <p class="texte">${echapperHtml(data.message)}</p>
+          <div class="actions-com">
+            <button type="button" class="btn-supprimer" onclick="supprimerCommentaire('${doc.id}')">Supprimer</button>
+          </div>
+        </div>
+      </article>
+    `;
+  }).join("");
+}, (err) => {
+  console.error("Erreur Firestore :", err);
+  listeEl.innerHTML = `<div class="vide">Erreur de chargement des commentaires. Vérifie les règles Firestore.</div>`;
+});
+</script>
+</body>
+</html>
