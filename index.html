@@ -521,6 +521,9 @@ const ICONES = {
   camera: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3Z"/><circle cx="12" cy="13" r="3.5"/></svg>`,
   trophee: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>`,
   cloche: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>`
+  musique: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>`,
+  livre: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>`,
+  recherche: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>` 
 };
 </script>
 
@@ -2555,10 +2558,10 @@ function annulerAction(){
 
 function confirmerAction(){
   if(!actionEnAttente) return;
-  const { personneId, index } = actionEnAttente;
+  const { personneId, index, parent } = actionEnAttente;
   document.getElementById("fond-modale").style.display = "none";
   actionEnAttente = null;
-  marquerTacheFaite(personneId, index);
+  if(parent) cocherPourEnfant(personneId, index); else marquerTacheFaite(personneId, index);
 }
 
 async function marquerTacheFaite(personneId, index){
@@ -2587,6 +2590,37 @@ async function marquerTacheFaite(personneId, index){
     notifierParents(PERSONNES[personneId].nom, nomTache);
   }
 
+  try{
+    await DOC_REF.set(nouvelEtat);
+  }catch(e){
+    console.error("Erreur d'écriture Firestore:", e);
+    alert("Impossible de synchroniser la tâche. Vérifie ta connexion internet.");
+  } finally {
+    enTraitement.delete(cle);
+  }
+}
+
+/* ---- Réservé aux parents : cocher (et valider) la tâche d'un enfant ---- */
+function demanderCocherParent(personneId, index){
+  const texte = TACHES[personneId][nomJour(dateAffichee)][index];
+  actionEnAttente = { personneId, index, texte, parent: true };
+  document.getElementById("texte-modale").innerHTML =
+    `Cocher la tâche <strong>${texte}</strong> de ${PERSONNES[personneId].nom} ? Elle sera aussi validée.`;
+  document.getElementById("fond-modale").style.display = "flex";
+}
+
+async function cocherPourEnfant(personneId, index){
+  const cle = cleCompletion(personneId, formatDateCle(dateAffichee), index);
+  if(enTraitement.has(cle)) return;
+  enTraitement.add(cle);
+  const nouvelEtat = { ...etatCourant, completions: { ...etatCourant.completions } };
+  nouvelEtat.completions[cle] = {
+    fait: true, valide: true, validePar: personneActive,
+    par: PERSONNES[personneActive].nom, parParent: true   // pas d'horodatage : n'ouvre pas « Lève-tôt »
+  };
+  etatCourant = nouvelEtat;
+  animCles.add(cle);
+  rendre();
   try{
     await DOC_REF.set(nouvelEtat);
   }catch(e){
@@ -3432,7 +3466,7 @@ function vueTaches(){
         else if(fait){classeCase+=" fait"; contenuCase="✓";}
         if(animCles.has(cle)) classeCase += " anim-pop";
         return `
-          <div class="tache" style="cursor:default;">
+          <div class="tache" ${fait ? 'style="cursor:default;"' : `onclick="demanderCocherParent('${id}', ${index})"`}>
             <div class="${classeCase}">${contenuCase}</div>
             <div class="texte-tache ${fait?'fait':''}">${texte}</div>
             ${fait && !valide ? `<button class="bouton-valider" onclick="validerTache('${cle}')">Valider</button>` : ''}${fait ? `<button class="bouton-desapprouver" onclick="desapprouverTache('${cle}')">Désapprouver</button>` : ''}${!fait && info && info.refuse ? '<div class="etiquette-refus">refusée</div>' : ''}
@@ -3785,11 +3819,12 @@ document.addEventListener('visibilitychange', ()=>{
    distinctes ou des URLs, affichées plein écran sous le bouton Home.
    ============================================================ */
 const APPS = [
-  { id:"taches", nom:"Tâches", interne:true, icone:"taches" }
-  /* Exemples (décommente et adapte) :
-  , { id:"exemple", nom:"Mon app",  url:"apps/exemple.html",   icone:"grille", couleur:"#8B5CF6" }
-  , { id:"site",    nom:"Un site",  url:"https://exemple.com", icone:"globe",  mode:"onglet" }   // mode:"onglet" = nouvel onglet (sites qui refusent l'affichage intégré)
-  */
+  { id:"taches",  nom:"Tâches",  interne:true,                    icone:"taches" },
+  { id:"exemple", nom:"Mon app", url:"apps/exemple.html",         icone:"grille",    couleur:"#8B5CF6" },
+  { id:"site",    nom:"Un site", url:"https://exemple.com",       icone:"globe",     mode:"onglet" },
+  { id:"flat",    nom:"Flat",    url:"https://flat.io",           icone:"musique",   mode:"onglet" },
+  { id:"studyo",  nom:"Studyo",  url:"https://studyo.app",        icone:"livre",     mode:"onglet" },
+  { id:"google",  nom:"Google",  url:"https://google.com/?igu=1", icone:"recherche" }
 ];
 /* icone : une clé ci-dessous ou de ICONES_SUCCES (etoile, trophee, palette, camera, calendrier, soleil, lune, eclair…) ; couleur : optionnelle (sinon thème du profil) */
 const ICONES_APPS = {
@@ -3799,7 +3834,7 @@ const ICONES_APPS = {
 };
 let appCourante = null;
 
-const estConnecte = () => !!personneActive && (vueActuelle === "apps" || vueActuelle === "taches");
+const estConnecte = () => !!personneActive && !ongletOuvert && (vueActuelle === "apps" || vueActuelle === "taches");
 
 function appAutorisee(a, personneId){
   if(a.interne || PERSONNES[personneId].type === "parent") return true;
@@ -3840,7 +3875,9 @@ function ouvrirApp(id){
   if(a.interne){
     allerVue(()=>{ dateAffichee = new Date(); vueActuelle = "taches"; rendre(); demarrerSurveillanceInactivite(); });
   } else if(a.mode === "onglet"){
-    window.open(a.url, "_blank", "noopener");
+    const memeOrigine = new URL(a.url, location.href).origin === location.origin;
+    const w = window.open(a.url, "_blank", memeOrigine ? "" : "noopener");
+    if(w && memeOrigine) injecterHomeOnglet(w);
   } else {
     allerVue(()=>{ appCourante = a; vueActuelle = "app"; rendre(); });
   }
@@ -3859,6 +3896,38 @@ function majBoutonHome(){
   if(!b) return;
   b.style.display = (personneActive && ["apps", "taches", "app"].includes(vueActuelle)) ? "flex" : "none";
   b.classList.toggle("actif", vueActuelle === "apps");
+}
+
+/* ---- App ouverte dans un nouvel onglet : on y injecte le bouton Home ----
+   Possible seulement si la page est de la MÊME origine que le carnet (tes propres pages, même site) :
+   le navigateur interdit d'écrire dans une page d'un autre site. */
+let ongletOuvert = false;
+function injecterHomeOnglet(w){
+  ongletOuvert = true;
+  arreterSurveillanceInactivite();
+  const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+  const fond = `linear-gradient(160deg,rgba(255,255,255,.3),rgba(255,255,255,0) 55%),linear-gradient(150deg,${css('--glass-fort-a')},${css('--glass-fort-b')})`;
+  const maison = '<svg viewBox="0 0 24 24" style="width:24px;height:24px" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11.5 12 4l9 7.5"/><path d="M5 10v10h5v-6h4v6h5V10"/></svg>';
+  const t = setInterval(()=>{
+    if(w.closed){
+      clearInterval(t);
+      ongletOuvert = false;
+      if(personneActive) demarrerSurveillanceInactivite();
+      return;
+    }
+    try{
+      const d = w.document;
+      if(!d || !d.body || d.getElementById("carnet-home")) return;
+      const b = d.createElement("button");
+      b.id = "carnet-home"; b.type = "button"; b.setAttribute("aria-label", "Accueil");
+      b.style.cssText = "position:fixed;top:12px;left:12px;z-index:2147483647;width:46px;height:46px;padding:0;border-radius:50%;"
+        + "border:1px solid rgba(255,255,255,.55);display:flex;align-items:center;justify-content:center;cursor:pointer;color:#fff;"
+        + "background:" + fond + ";box-shadow:0 6px 16px rgba(0,0,0,.35)";
+      b.innerHTML = maison;
+      b.addEventListener("click", ()=>{ w.close(); window.focus(); });
+      d.body.appendChild(b);
+    }catch(e){ /* autre origine : injection impossible */ }
+  }, 400);
 }
 
 /* ---- Gestion des apps (parents) : activer / désactiver par enfant ---- */
